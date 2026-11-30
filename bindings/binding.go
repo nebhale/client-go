@@ -44,13 +44,14 @@ type Binding interface {
 }
 
 // Get returns contents of a binding entry as a UTF-8 decoded string.  Any whitespace is trimmed.
+// Each run of invalid UTF-8 byte sequences is replaced with U+FFFD.
 func Get(binding Binding, key string) (string, bool) {
 	v, ok := binding.GetAsBytes(key)
 	if !ok {
 		return "", false
 	}
 
-	return strings.TrimSpace(string(v)), true
+	return strings.TrimSpace(strings.ToValidUTF8(string(v), "\uFFFD")), true
 }
 
 // GetProvider returns the value of the Provider key.
