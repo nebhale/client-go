@@ -50,6 +50,39 @@ func Test_Get_Valid(t *testing.T) {
 	}
 }
 
+func Test_Get_UTF8(t *testing.T) {
+	tests := []struct {
+		name     string
+		value    []byte
+		expected string
+	}{
+		{"empty", []byte{}, ""},
+		{"valid", []byte(" pässwörd\n"), "pässwörd"},
+		{"invalid byte", []byte(" \xfftest\n"), "\uFFFDtest"},
+		{"consecutive invalid bytes", []byte(" \xff\xfftest\n"), "\uFFFDtest"},
+		{"truncated sequence", []byte(" test\xe2\x82"), "test\uFFFD"},
+		{"interrupted sequence", []byte(" \xe2(\xa1\n"), "\uFFFD(\uFFFD"},
+		{"overlong sequence", []byte(" \xc0\xaf\n"), "\uFFFD"},
+		{"surrogate", []byte(" \xed\xa0\x80\n"), "\uFFFD"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			b := bindings.MapBinding{
+				Name:    "test-name",
+				Content: map[string][]byte{"test-secret-key": tt.value},
+			}
+
+			if value, ok := bindings.Get(b, "test-secret-key"); !ok || value != tt.expected {
+				t.Errorf("Get() = %q, %t; want %q, true", value, ok, tt.expected)
+			}
+			if value, ok := b.GetAsBytes("test-secret-key"); !ok || !bytes.Equal(value, tt.value) {
+				t.Errorf("GetAsBytes() = %v, %t; want %v, true", value, ok, tt.value)
+			}
+		})
+	}
+}
+
 func Test_GetProvider_Missing(t *testing.T) {
 	b := bindings.MapBinding{
 		Name:    "test-name",
